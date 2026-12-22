@@ -1,5 +1,18 @@
 const $ = (s) => document.querySelector(s);
 const state = { path: '', history: [''], historyIndex: 0, selected: null, selectedPaths: new Set(), clipboard: null, items: [], sizeToken: 0 };
+const sunIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
+const moonIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.4A8.5 8.5 0 0 1 8.6 3.5 8.5 8.5 0 1 0 20.5 15.4Z"/></svg>';
+function applyTheme(theme) {
+  const dark = theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const toggle = $('#theme-toggle');
+  toggle.innerHTML = dark ? sunIcon : moonIcon;
+  toggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  toggle.setAttribute('aria-label', toggle.title);
+}
+let currentTheme = 'light';
+try { currentTheme = localStorage.getItem('server-explorer-theme') === 'dark' ? 'dark' : 'light'; } catch {}
+applyTheme(currentTheme);
 const api = async (action, params = {}, options = {}) => {
   const url = new URL('/files/', location.origin); url.searchParams.set('action', action);
   for (const [k,v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -124,6 +137,11 @@ async function uploadFiles(fileList) {
 }
 $('#login-form').onsubmit = async e => { e.preventDefault(); const formEl = e.currentTarget; const form = new FormData(formEl); $('#login-error').textContent = ''; try { const res = await api('login', {}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:form.get('username'),password:form.get('password')})}); const data = await res.json(); formEl.reset(); showExplorer(data.user); setPath(''); } catch (err) { $('#login-error').textContent = err.message; } };
 $('#signout').onclick = async () => { await api('logout', {}, {method:'POST'}); showLogin(); };
+$('#theme-toggle').onclick = () => {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  applyTheme(currentTheme);
+  try { localStorage.setItem('server-explorer-theme', currentTheme); } catch {}
+};
 $('#search').oninput = renderItems;
 $('#refresh').onclick = () => loadFolder();
 $('#up').onclick = () => setPath(state.path.split('/').slice(0,-1).join('/'));
