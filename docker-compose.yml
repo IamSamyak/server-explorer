@@ -1,0 +1,34 @@
+services:
+  server-explorer:
+    build: .
+    image: jobpilot-server-explorer:2.0.0
+    container_name: jobpilot-server-explorer
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:8788:8080"
+    environment:
+      TZ: Asia/Kolkata
+      EXPLORER_AUTH_FILE: /run/filerise/users.txt
+      EXPLORER_ROOT: /srv/server
+      EXPLORER_PUBLIC_ORIGIN: https://samyak-burnure.duckdns.org
+    user: "0:0"
+    volumes:
+      - type: bind
+        source: /
+        target: /srv/server
+        bind:
+          propagation: rslave
+      - type: bind
+        source: /home/ubuntu/filerise/users/users.txt
+        target: /run/filerise/users.txt
+        read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true

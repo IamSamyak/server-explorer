@@ -1,0 +1,16 @@
+[package]
+name = "server-explorer"
+version = "2.0.0"
+edition = "2021"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+bcrypt = "0.17"
+mime_guess = "2.0"
+percent-encoding = "2.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.44", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+uuid = { version = "1.16", features = ["v4"] }
+walkdir = "2.5"
