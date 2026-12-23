@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Server Explorer</title>
+  <meta name="theme-color" content="#1b212a">
+  <link rel="manifest" href="/files/manifest.webmanifest">
+  <link rel="icon" href="/files/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/files/app-icon-192.png">
   <link rel="stylesheet" href="/files/app.css">
   <script defer src="/files/app.js"></script>
 </head>
@@ -18,7 +22,7 @@
     </section>
   </main>
   <div id="explorer" class="app" hidden>
-    <header class="titlebar"><div class="brand-icon small">▦</div><span>Server Explorer</span><div class="header-notice" title="Uploads and new folders are enabled in browsable server directories. Existing files cannot be overwritten."><span class="notice-symbol">!</span><span>Uploads and folders enabled</span><small>No overwrite</small></div><div class="title-actions"><span id="signed-user"></span><button id="theme-toggle" class="theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button><button id="signout" class="icon-button">Sign out</button></div></header>
+    <header class="titlebar"><div class="brand-icon small">▦</div><span class="app-name">Server Explorer</span><div class="header-notice" title="Uploads and new folders are enabled in browsable server directories. Existing files cannot be overwritten."><span class="notice-symbol">!</span><span>Uploads and folders enabled</span><small>No overwrite</small></div><div class="title-actions"><span id="signed-user"></span><button id="install-app" class="icon-button install-button" type="button" title="Install Server Explorer">Install app</button><button id="theme-toggle" class="theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button><button id="signout" class="icon-button">Sign out</button></div></header>
     <section class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="up" title="Up">↑</button><button id="refresh" title="Refresh">⟳</button><div class="address"><span>⌂</span><div id="breadcrumbs"></div><input id="address-input" aria-label="Server path" spellcheck="false"></div><label class="search">⌕ <input id="search" placeholder="Search this folder"></label></section>
     <div class="workspace">
       <aside class="sidebar"><div class="side-caption">Quick access</div><button class="nav-item" data-path=""><span>▣</span> Server root</button><div class="side-caption computer-caption">This server</div><div id="nav-tree"></div></aside>
@@ -28,5 +32,6 @@
     </div>
   </div>
   <dialog id="folder-dialog" class="folder-dialog"><form id="folder-form"><h2>Create folder</h2><p>New folder in <span id="folder-parent">Server root</span></p><label>Folder name<input id="folder-name" maxlength="255" required></label><div id="folder-error" class="error"></div><div class="dialog-actions"><button type="button" id="cancel-folder" class="subtle">Cancel</button><button class="primary">Create folder</button></div></form></dialog>
+  <dialog id="install-help" class="folder-dialog"><form method="dialog"><h2>Install Server Explorer</h2><p id="install-help-text">Use your browser menu to add Server Explorer to your home screen.</p><div class="dialog-actions"><button class="primary">Got it</button></div></form></dialog>
 </body>
 </html>

@@ -17,3 +17,7 @@ A Rust/Axum Windows Explorer-inspired, browser-based, read-only view of the VPS 
 The separate Compose service binds `127.0.0.1:8788` and uses `/home/ubuntu/filerise/users/users.txt` read-only for authentication. The old FileRise container is removed during replacement; its data directory is kept so the login hashes remain available.
 
 To redeploy from the VPS checkout, copy this directory to `/home/ubuntu/server-explorer`, then run `docker compose up --build -d` there. Nginx already routes `/files/` to `127.0.0.1:8788`.
+
+## Install on a phone
+
+Open `https://samyak-burnure.duckdns.org/files/` in the phone browser and sign in. Tap **Install app** in the header, or use the browser menu and choose **Install app** / **Add to Home screen**. Server Explorer is a PWA with a cached app shell; file operations and file contents still require an internet connection to the VPS.

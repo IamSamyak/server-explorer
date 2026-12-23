@@ -95,7 +95,7 @@ async function loadFolderSizes(items, folderPath) {
   }
 }
 function iconFor(name) { const ext = name.split('.').pop().toLowerCase(); return ['jpg','jpeg','png','gif','webp'].includes(ext) ? '▧' : ext === 'pdf' ? 'PDF' : ['js','ts','py','php','html','css','json','md','txt'].includes(ext) ? '▤' : '▱'; }
-function selectItem(item, toggle = false) { if (!item) return; if (toggle) { state.selectedPaths.has(item.path) ? state.selectedPaths.delete(item.path) : state.selectedPaths.add(item.path); state.selected = item; } else { state.selectedPaths = new Set([item.path]); state.selected = item; } updateCommands(); renderItems(); if (!toggle && item.kind === 'file') preview(item); else if (!toggle) $('#preview-content').innerHTML = `<div class="meta-preview"><div class="large-icon">${item.kind === 'folder' ? '📁' : '↗'}</div><h3>${esc(item.name)}</h3><p>${esc(item.type)}</p></div>`; }
+function selectItem(item, toggle = false) { if (!item) return; if (toggle) { state.selectedPaths.has(item.path) ? state.selectedPaths.delete(item.path) : state.selectedPaths.add(item.path); state.selected = item; } else { state.selectedPaths = new Set([item.path]); state.selected = item; } updateCommands(); renderItems(); if (!toggle && item.kind === 'file') preview(item); else if (!toggle) { $('.workspace').classList.remove('mobile-preview-open'); $('#preview-content').innerHTML = `<div class="meta-preview"><div class="large-icon">${item.kind === 'folder' ? '📁' : '↗'}</div><h3>${esc(item.name)}</h3><p>${esc(item.type)}</p></div>`; } }
 function updateCommands() { const selected = state.items.filter(item => state.selectedPaths.has(item.path)); $('#download-selected').disabled = selected.length !== 1 || selected[0]?.kind !== 'file'; $('#open-selected').disabled = selected.length !== 1 || selected[0]?.kind === 'link'; $('#open-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#download-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#copy-selected').disabled = !selected.length; $('#cut-selected').disabled = !selected.length; $('#paste-items').disabled = !state.clipboard || !state.clipboard.paths.length; $('#clipboard-status').textContent = state.clipboard ? `${state.clipboard.paths.length} item${state.clipboard.paths.length === 1 ? '' : 's'} ${state.clipboard.operation === 'cut' ? 'cut' : 'copied'}` : ''; }
 function openItem(item) {
   if (!item) return;
@@ -115,6 +115,7 @@ function setClipboard(operation) { const paths = state.items.filter(item => stat
 async function pasteItems() { if (!state.clipboard) return; const clipboard = state.clipboard; try { await api('clipboard', {}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...clipboard,destination:state.path})}); if (clipboard.operation === 'cut') state.clipboard = null; showMessage(`${clipboard.operation === 'cut' ? 'Moved' : 'Copied'} ${clipboard.paths.length} item${clipboard.paths.length === 1 ? '' : 's'}.`); updateCommands(); loadFolder(); } catch (error) { showMessage(error.message); } }
 async function preview(item) {
   $('#preview-pane').classList.remove('collapsed'); $('.workspace').classList.remove('preview-hidden');
+  if (matchMedia('(max-width: 680px)').matches) $('.workspace').classList.add('mobile-preview-open');
   $('#open-preview-file').disabled = item.kind !== 'file';
   $('#download-preview-file').disabled = item.kind !== 'file';
   $('#preview-content').innerHTML = '<div class="loading">Loading preview…</div>';
@@ -191,7 +192,7 @@ document.querySelectorAll('.sort-header').forEach(button => button.onclick = () 
 $('#copy-selected').onclick = () => setClipboard('copy');
 $('#cut-selected').onclick = () => setClipboard('cut');
 $('#paste-items').onclick = pasteItems;
-$('#close-preview').onclick = () => { $('#preview-pane').classList.add('collapsed'); $('.workspace').classList.add('preview-hidden'); };
+$('#close-preview').onclick = () => { $('#preview-pane').classList.add('collapsed'); $('.workspace').classList.add('preview-hidden'); $('.workspace').classList.remove('mobile-preview-open'); };
 const resizer = $('#preview-resizer');
 resizer.addEventListener('pointerdown', e => {
   if (matchMedia('(max-width: 1050px)').matches) return;
@@ -222,4 +223,25 @@ workspace.addEventListener('dragleave', e => { if (!workspace.contains(e.related
 workspace.addEventListener('drop', e => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) { e.preventDefault(); $('#drop-overlay').hidden = true; uploadFiles(e.dataTransfer.files); } });
 document.querySelector('.nav-item[data-path=""]').onclick = () => setPath('');
 document.addEventListener('keydown', e => { if (e.target.matches('input,textarea,[contenteditable="true"]')) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') { e.preventDefault(); setClipboard('copy'); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') { e.preventDefault(); setClipboard('cut'); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteItems(); } });
+let installPrompt = null;
+const installButton = $('#install-app');
+const installHelp = $('#install-help');
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) installButton.hidden = true;
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; installButton.hidden = false; });
+window.addEventListener('appinstalled', () => { installPrompt = null; installButton.hidden = true; });
+installButton.onclick = async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    const result = await installPrompt.userChoice;
+    if (result.outcome === 'accepted') installButton.hidden = true;
+    installPrompt = null;
+    return;
+  }
+  const helpText = $('#install-help-text');
+  helpText.textContent = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+    ? 'In Safari, tap Share, then Add to Home Screen.'
+    : 'Open your browser menu (⋮ in Chrome) and choose Install app or Add to Home screen.';
+  installHelp.showModal();
+};
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/files/sw.js', {scope:'/files/'}).catch(() => {});
 (async () => { try { const data = await (await api('session')).json(); if (data.authenticated) { showExplorer(data.user); setPath(''); } else showLogin(); } catch { showLogin(); } })();

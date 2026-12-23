@@ -140,6 +140,11 @@ async fn main() {
         .route("/upload", axum::routing::post(upload).layer(DefaultBodyLimit::disable()))
         .route("/app.css", get(css))
         .route("/app.js", get(js))
+        .route("/manifest.webmanifest", get(manifest))
+        .route("/app-icon.svg", get(app_icon))
+        .route("/app-icon-192.png", get(app_icon_192))
+        .route("/app-icon-512.png", get(app_icon_512))
+        .route("/sw.js", get(service_worker))
         .fallback(not_found)
         .layer(middleware::from_fn(security_headers))
         .with_state(state);
@@ -541,6 +546,26 @@ async fn css() -> Response {
 
 async fn js() -> Response {
     Response::builder().header(header::CONTENT_TYPE, "application/javascript; charset=utf-8").header(header::CACHE_CONTROL, "no-cache").body(Body::from(include_str!("../web/app.js"))).expect("valid JS response")
+}
+
+async fn manifest() -> Response {
+    Response::builder().header(header::CONTENT_TYPE, "application/manifest+json; charset=utf-8").body(Body::from(include_str!("../web/manifest.webmanifest"))).expect("valid PWA manifest response")
+}
+
+async fn app_icon() -> Response {
+    Response::builder().header(header::CONTENT_TYPE, "image/svg+xml").body(Body::from(include_str!("../web/app-icon.svg"))).expect("valid PWA icon response")
+}
+
+async fn app_icon_192() -> Response {
+    Response::builder().header(header::CONTENT_TYPE, "image/png").body(Body::from(&include_bytes!("../web/app-icon-192.png")[..])).expect("valid 192px PWA icon response")
+}
+
+async fn app_icon_512() -> Response {
+    Response::builder().header(header::CONTENT_TYPE, "image/png").body(Body::from(&include_bytes!("../web/app-icon-512.png")[..])).expect("valid 512px PWA icon response")
+}
+
+async fn service_worker() -> Response {
+    Response::builder().header(header::CONTENT_TYPE, "application/javascript; charset=utf-8").header("Service-Worker-Allowed", "/files/").body(Body::from(include_str!("../web/sw.js"))).expect("valid service worker response")
 }
 
 async fn not_found() -> Response { error(StatusCode::NOT_FOUND, "Not found") }
