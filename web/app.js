@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const state = { path: '', history: [''], historyIndex: 0, selected: null, selectedPaths: new Set(), clipboard: null, items: [], sizeToken: 0 };
+const state = { path: '', history: [''], historyIndex: 0, selected: null, selectedPaths: new Set(), clipboard: null, items: [], sizeToken: 0, sortKey: 'name', sortDirection: 1 };
 const sunIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
 const moonIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.4A8.5 8.5 0 0 1 8.6 3.5 8.5 8.5 0 1 0 20.5 15.4Z"/></svg>';
 function applyTheme(theme) {
@@ -49,11 +49,26 @@ async function loadFolder() {
 }
 function renderItems() {
   const q = $('#search').value.trim().toLocaleLowerCase();
-  const items = state.items.filter(x => !q || x.name.toLocaleLowerCase().includes(q));
+  const items = state.items.filter(x => !q || x.name.toLocaleLowerCase().includes(q)).slice().sort((a,b) => {
+    if (a.kind === 'folder' && b.kind !== 'folder') return -1;
+    if (b.kind === 'folder' && a.kind !== 'folder') return 1;
+    let cmp = 0;
+    if (state.sortKey === 'modified') cmp = (a.modified || 0) - (b.modified || 0);
+    else if (state.sortKey === 'size') cmp = (a.size ?? -1) - (b.size ?? -1);
+    else if (state.sortKey === 'type') cmp = String(a.type || '').localeCompare(String(b.type || ''));
+    else cmp = a.name.localeCompare(b.name, undefined, {numeric:true, sensitivity:'base'});
+    return cmp * state.sortDirection;
+  });
+  document.querySelectorAll('.sort-header').forEach(button => {
+    button.dataset.direction = button.dataset.sort === state.sortKey ? (state.sortDirection === 1 ? 'ascending' : 'descending') : 'none';
+    button.setAttribute('aria-sort', button.dataset.direction);
+    button.querySelector('.sort-indicator')?.remove();
+    if (button.dataset.sort === state.sortKey) button.insertAdjacentHTML('beforeend', `<span class="sort-indicator" aria-hidden="true">${state.sortDirection === 1 ? ' ↑' : ' ↓'}</span>`);
+  });
   $('#file-list').innerHTML = items.length ? items.map(item => `<tr tabindex="0" data-path="${esc(item.path)}" data-kind="${item.kind}" class="${state.selectedPaths.has(item.path) ? 'selected' : ''} ${state.clipboard?.operation === 'cut' && state.clipboard.paths.includes(item.path) ? 'cut-pending' : ''}"><td><span class="file-icon ${item.kind}">${item.kind === 'folder' ? '📁' : item.kind === 'link' ? '↗' : iconFor(item.name)}</span><span class="filename">${esc(item.name)}</span></td><td>${item.modified ? new Date(item.modified * 1000).toLocaleString() : '—'}</td><td>${esc(item.type)}</td><td>${item.kind === 'folder' && item.size == null ? 'Scanning…' : item.size == null ? '—' : pretty(item.size)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty-row">This folder is empty</td></tr>';
   $('#file-list').querySelectorAll('tr[data-path]').forEach(row => {
     row.onclick = e => selectItem(state.items.find(x => x.path === row.dataset.path), e.ctrlKey || e.metaKey);
-    row.ondblclick = () => { const item = state.items.find(x => x.path === row.dataset.path); if (item.kind === 'folder') setPath(item.path); else if (item.kind === 'file') preview(item); };
+    row.ondblclick = () => openItem(state.items.find(x => x.path === row.dataset.path));
     row.onkeydown = e => { if (e.key === 'Enter') row.ondblclick(); };
   });
 }
@@ -82,10 +97,13 @@ async function loadFolderSizes(items, folderPath) {
 }
 function iconFor(name) { const ext = name.split('.').pop().toLowerCase(); return ['jpg','jpeg','png','gif','webp'].includes(ext) ? '▧' : ext === 'pdf' ? 'PDF' : ['js','ts','py','php','html','css','json','md','txt'].includes(ext) ? '▤' : '▱'; }
 function selectItem(item, toggle = false) { if (!item) return; if (toggle) { state.selectedPaths.has(item.path) ? state.selectedPaths.delete(item.path) : state.selectedPaths.add(item.path); state.selected = item; } else { state.selectedPaths = new Set([item.path]); state.selected = item; } updateCommands(); renderItems(); if (!toggle && item.kind === 'file') preview(item); else if (!toggle) $('#preview-content').innerHTML = `<div class="meta-preview"><div class="large-icon">${item.kind === 'folder' ? '📁' : '↗'}</div><h3>${esc(item.name)}</h3><p>${esc(item.type)}</p></div>`; }
-function updateCommands() { const selected = state.items.filter(item => state.selectedPaths.has(item.path)); $('#download-selected').disabled = selected.length !== 1 || selected[0]?.kind !== 'file'; $('#copy-selected').disabled = !selected.length; $('#cut-selected').disabled = !selected.length; $('#paste-items').disabled = !state.clipboard || !state.clipboard.paths.length; $('#clipboard-status').textContent = state.clipboard ? `${state.clipboard.paths.length} item${state.clipboard.paths.length === 1 ? '' : 's'} ${state.clipboard.operation === 'cut' ? 'cut' : 'copied'}` : ''; }
+function updateCommands() { const selected = state.items.filter(item => state.selectedPaths.has(item.path)); $('#download-selected').disabled = selected.length !== 1 || selected[0]?.kind !== 'file'; $('#open-selected').disabled = selected.length !== 1 || selected[0]?.kind === 'link'; $('#open-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#copy-selected').disabled = !selected.length; $('#cut-selected').disabled = !selected.length; $('#paste-items').disabled = !state.clipboard || !state.clipboard.paths.length; $('#clipboard-status').textContent = state.clipboard ? `${state.clipboard.paths.length} item${state.clipboard.paths.length === 1 ? '' : 's'} ${state.clipboard.operation === 'cut' ? 'cut' : 'copied'}` : ''; }
+function openItem(item) { if (!item) return; if (item.kind === 'folder') setPath(item.path); else if (item.kind === 'file') { const url = new URL('/files/', location.origin); url.searchParams.set('action','preview'); url.searchParams.set('path',item.path); window.open(url, '_blank', 'noopener'); } }
 function setClipboard(operation) { const paths = state.items.filter(item => state.selectedPaths.has(item.path)).map(item => item.path); if (!paths.length) return; state.clipboard = {operation, paths}; updateCommands(); renderItems(); showMessage(`${paths.length} item${paths.length === 1 ? '' : 's'} ${operation === 'cut' ? 'ready to move' : 'copied'}. Browse to a destination and choose Paste.`); }
 async function pasteItems() { if (!state.clipboard) return; const clipboard = state.clipboard; try { await api('clipboard', {}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...clipboard,destination:state.path})}); if (clipboard.operation === 'cut') state.clipboard = null; showMessage(`${clipboard.operation === 'cut' ? 'Moved' : 'Copied'} ${clipboard.paths.length} item${clipboard.paths.length === 1 ? '' : 's'}.`); updateCommands(); loadFolder(); } catch (error) { showMessage(error.message); } }
 async function preview(item) {
+  $('#preview-pane').classList.remove('collapsed'); $('.workspace').classList.remove('preview-hidden');
+  $('#open-preview-file').disabled = item.kind !== 'file';
   $('#preview-content').innerHTML = '<div class="loading">Loading preview…</div>';
   const url = new URL('/files/', location.origin); url.searchParams.set('action', 'preview'); url.searchParams.set('path', item.path);
   const ext = item.name.split('.').pop().toLowerCase();
@@ -149,10 +167,26 @@ $('#back').onclick = () => { if(state.historyIndex > 0) { state.historyIndex--; 
 $('#forward').onclick = () => { if(state.historyIndex < state.history.length-1) { state.historyIndex++; state.path = state.history[state.historyIndex]; loadFolder(); } };
 $('#address-input').onkeydown = e => { if(e.key === 'Enter') setPath(e.currentTarget.value); };
 $('#download-selected').onclick = () => state.selected?.kind === 'file' && download(state.selected);
+$('#open-selected').onclick = () => openItem(state.selected);
+$('#open-preview-file').onclick = () => openItem(state.selected);
+document.querySelectorAll('.sort-header').forEach(button => button.onclick = () => {
+  if (state.sortKey === button.dataset.sort) state.sortDirection *= -1;
+  else { state.sortKey = button.dataset.sort; state.sortDirection = 1; }
+  renderItems();
+});
 $('#copy-selected').onclick = () => setClipboard('copy');
 $('#cut-selected').onclick = () => setClipboard('cut');
 $('#paste-items').onclick = pasteItems;
-$('#close-preview').onclick = () => $('#preview-pane').classList.toggle('collapsed');
+$('#close-preview').onclick = () => { $('#preview-pane').classList.add('collapsed'); $('.workspace').classList.add('preview-hidden'); };
+const resizer = $('#preview-resizer');
+resizer.addEventListener('pointerdown', e => {
+  if (matchMedia('(max-width: 1050px)').matches) return;
+  e.preventDefault(); resizer.setPointerCapture(e.pointerId); document.body.classList.add('resizing-preview');
+  const move = event => { const width = Math.max(240, Math.min(620, window.innerWidth - event.clientX)); $('.workspace').style.setProperty('--preview-width', `${width}px`); };
+  const end = () => { document.body.classList.remove('resizing-preview'); resizer.removeEventListener('pointermove', move); resizer.removeEventListener('pointerup', end); resizer.removeEventListener('pointercancel', end); };
+  resizer.addEventListener('pointermove', move); resizer.addEventListener('pointerup', end); resizer.addEventListener('pointercancel', end);
+});
+resizer.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const width = parseInt(getComputedStyle($('.workspace')).getPropertyValue('--preview-width')) || 300; $('.workspace').style.setProperty('--preview-width', `${Math.max(240,Math.min(620,width + (e.key === 'ArrowLeft' ? 20 : -20)))}px`); e.preventDefault(); });
 $('#upload-button').onclick = () => $('#upload-input').click();
 $('#upload-input').onchange = e => { uploadFiles(e.currentTarget.files); e.currentTarget.value = ''; };
 $('#new-folder').onclick = () => {
