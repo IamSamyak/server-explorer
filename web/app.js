@@ -37,7 +37,6 @@ async function loadFolder() {
   try {
     const data = await (await api('list', {path: state.path})).json(); state.items = data.items; updateCommands();
     const parts = state.path ? state.path.split('/') : [];
-    $('#folder-title').textContent = parts.at(-1) || 'Server root';
     $('#breadcrumbs').innerHTML = `<button data-path="">Server root</button>` + parts.map((p,i) => ` <i>›</i> <button data-path="${esc(parts.slice(0,i+1).join('/'))}">${esc(p)}</button>`).join('');
     $('#breadcrumbs').querySelectorAll('button').forEach(b => b.onclick = () => setPath(b.dataset.path));
     $('#address-input').value = state.path ? `/${state.path}` : '/';

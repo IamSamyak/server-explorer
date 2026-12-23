@@ -22,7 +22,7 @@ use uuid::Uuid;
 use walkdir::WalkDir;
 
 const SESSION_COOKIE: &str = "server_explorer_session";
-const SESSION_TTL: Duration = Duration::from_secs(12 * 60 * 60);
+const SESSION_TTL: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 const SIZE_TTL: Duration = Duration::from_secs(60 * 60);
 const MAX_LOGIN_FAILURES: u32 = 8;
 const LOGIN_LOCKOUT: Duration = Duration::from_secs(15 * 60);
