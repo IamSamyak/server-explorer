@@ -97,13 +97,27 @@ async function loadFolderSizes(items, folderPath) {
 }
 function iconFor(name) { const ext = name.split('.').pop().toLowerCase(); return ['jpg','jpeg','png','gif','webp'].includes(ext) ? '▧' : ext === 'pdf' ? 'PDF' : ['js','ts','py','php','html','css','json','md','txt'].includes(ext) ? '▤' : '▱'; }
 function selectItem(item, toggle = false) { if (!item) return; if (toggle) { state.selectedPaths.has(item.path) ? state.selectedPaths.delete(item.path) : state.selectedPaths.add(item.path); state.selected = item; } else { state.selectedPaths = new Set([item.path]); state.selected = item; } updateCommands(); renderItems(); if (!toggle && item.kind === 'file') preview(item); else if (!toggle) $('#preview-content').innerHTML = `<div class="meta-preview"><div class="large-icon">${item.kind === 'folder' ? '📁' : '↗'}</div><h3>${esc(item.name)}</h3><p>${esc(item.type)}</p></div>`; }
-function updateCommands() { const selected = state.items.filter(item => state.selectedPaths.has(item.path)); $('#download-selected').disabled = selected.length !== 1 || selected[0]?.kind !== 'file'; $('#open-selected').disabled = selected.length !== 1 || selected[0]?.kind === 'link'; $('#open-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#copy-selected').disabled = !selected.length; $('#cut-selected').disabled = !selected.length; $('#paste-items').disabled = !state.clipboard || !state.clipboard.paths.length; $('#clipboard-status').textContent = state.clipboard ? `${state.clipboard.paths.length} item${state.clipboard.paths.length === 1 ? '' : 's'} ${state.clipboard.operation === 'cut' ? 'cut' : 'copied'}` : ''; }
-function openItem(item) { if (!item) return; if (item.kind === 'folder') setPath(item.path); else if (item.kind === 'file') { const url = new URL('/files/', location.origin); url.searchParams.set('action','preview'); url.searchParams.set('path',item.path); window.open(url, '_blank', 'noopener'); } }
+function updateCommands() { const selected = state.items.filter(item => state.selectedPaths.has(item.path)); $('#download-selected').disabled = selected.length !== 1 || selected[0]?.kind !== 'file'; $('#open-selected').disabled = selected.length !== 1 || selected[0]?.kind === 'link'; $('#open-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#download-preview-file').disabled = !state.selected || state.selected.kind !== 'file'; $('#copy-selected').disabled = !selected.length; $('#cut-selected').disabled = !selected.length; $('#paste-items').disabled = !state.clipboard || !state.clipboard.paths.length; $('#clipboard-status').textContent = state.clipboard ? `${state.clipboard.paths.length} item${state.clipboard.paths.length === 1 ? '' : 's'} ${state.clipboard.operation === 'cut' ? 'cut' : 'copied'}` : ''; }
+function openItem(item) {
+  if (!item) return;
+  if (item.kind === 'folder') { setPath(item.path); return; }
+  if (item.kind !== 'file') return;
+  const ext = item.name.split('.').pop().toLowerCase();
+  const inlineTypes = ['jpg','jpeg','png','gif','webp','svg','pdf','txt','md','log','csv','json','xml','html','htm','css','js','ts','jsx','tsx','py','php','sh','yml','yaml','ini','conf','toml','sql','java','c','h','cpp','go','rs','properties','env'];
+  const url = new URL('/files/', location.origin); url.searchParams.set('action', inlineTypes.includes(ext) ? 'preview' : 'download'); url.searchParams.set('path', item.path);
+  if (!inlineTypes.includes(ext)) {
+    const tab = window.open('', '_blank');
+    if (tab) tab.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(item.name)}</title><style>body{font:15px Segoe UI,Arial,sans-serif;margin:10vh auto;max-width:560px;padding:24px;color:#202124}a{display:inline-block;margin-top:12px;padding:10px 16px;background:#176bc0;color:#fff;text-decoration:none;border-radius:6px}</style><h2>This file type can’t be previewed in the browser</h2><p>${esc(item.name)}</p><a href="${esc(url.href)}">Download file</a>`);
+    return;
+  }
+  window.open(url, '_blank', 'noopener');
+}
 function setClipboard(operation) { const paths = state.items.filter(item => state.selectedPaths.has(item.path)).map(item => item.path); if (!paths.length) return; state.clipboard = {operation, paths}; updateCommands(); renderItems(); showMessage(`${paths.length} item${paths.length === 1 ? '' : 's'} ${operation === 'cut' ? 'ready to move' : 'copied'}. Browse to a destination and choose Paste.`); }
 async function pasteItems() { if (!state.clipboard) return; const clipboard = state.clipboard; try { await api('clipboard', {}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...clipboard,destination:state.path})}); if (clipboard.operation === 'cut') state.clipboard = null; showMessage(`${clipboard.operation === 'cut' ? 'Moved' : 'Copied'} ${clipboard.paths.length} item${clipboard.paths.length === 1 ? '' : 's'}.`); updateCommands(); loadFolder(); } catch (error) { showMessage(error.message); } }
 async function preview(item) {
   $('#preview-pane').classList.remove('collapsed'); $('.workspace').classList.remove('preview-hidden');
   $('#open-preview-file').disabled = item.kind !== 'file';
+  $('#download-preview-file').disabled = item.kind !== 'file';
   $('#preview-content').innerHTML = '<div class="loading">Loading preview…</div>';
   const url = new URL('/files/', location.origin); url.searchParams.set('action', 'preview'); url.searchParams.set('path', item.path);
   const ext = item.name.split('.').pop().toLowerCase();
@@ -169,6 +183,7 @@ $('#address-input').onkeydown = e => { if(e.key === 'Enter') setPath(e.currentTa
 $('#download-selected').onclick = () => state.selected?.kind === 'file' && download(state.selected);
 $('#open-selected').onclick = () => openItem(state.selected);
 $('#open-preview-file').onclick = () => openItem(state.selected);
+$('#download-preview-file').onclick = () => state.selected?.kind === 'file' && download(state.selected);
 document.querySelectorAll('.sort-header').forEach(button => button.onclick = () => {
   if (state.sortKey === button.dataset.sort) state.sortDirection *= -1;
   else { state.sortKey = button.dataset.sort; state.sortDirection = 1; }
